@@ -148,7 +148,10 @@ local function activeGroup()
 end
 function NS.ActiveProducts() return NS.Groups[activeGroup()] end
 function NS.ActiveMaterials() return materials[activeGroup()] end
-function NS.InGroup(id) return members[activeGroup()][id]==true end
+function NS.InGroup(id,group)
+    local set=members[group or activeGroup()]
+    return set and set[id]==true or false
+end
 function NS.SetGroup(group)
     if not NS.db or not NS.Groups[group] or NS.db.group==group then return false end
     if NS.BeforeGroupChange then NS.BeforeGroupChange() end
@@ -360,42 +363,70 @@ end
 -- A confirmed cast can finish after the user switches categories.
 function NS.SavedRemaining(id) return max(0,(NS.db.qty[id] or 0)-(NS.db.done[id] or 0)) end
 function NS.Remaining(id) return NS.InGroup(id) and NS.SavedRemaining(id) or 0 end
-function NS.Pending(id) return NS.Transit and NS.Transit.Pending(id) or 0 end
-local function directNeed(id)
+-- The preference survives logout. The actual AH credits are session-only.
+function NS.UsesSharedMail()
+    return not NS.db or NS.db.sharedMail~=false
+end
+function NS.ToggleSharedMail()
+    if not NS.db then return true end
+    NS.db.sharedMail=not NS.UsesSharedMail()
+    if NS.Refresh then NS.Refresh() end
+    return NS.db.sharedMail
+end
+function NS.Pending(id,group)
+    if not NS.Transit then return 0 end
+    if NS.UsesSharedMail() then return NS.Transit.Pending(id) end
+    return NS.Transit.Pending(id,group or activeGroup())
+end
+local function directNeed(id,group)
     local q=0
-    for _,f in ipairs(NS.ActiveProducts()) do
+    for _,f in ipairs(NS.Groups[group or activeGroup()]) do
         local each=NS.Items[f].reagents[id]
-        if each then q=q+each*NS.Remaining(f) end
+        if each then q=q+each*NS.SavedRemaining(f) end
     end
     return q
 end
 -- Reserve stock for ordinary potion recipes first. A negative offset is
 -- surplus stock available for the oil itself. Do not count it a second time.
-function NS.ShadowCrafts()
-    local q=NS.Remaining(13459)
+function NS.ShadowCrafts(group)
+    if not NS.InGroup(13459,group) then return 0 end
+    local q=NS.SavedRemaining(13459)
     if q<=0 then return 0 end
-    q=q-shoppingCount(3824)-NS.Pending(3824)
+    q=q-shoppingCount(3824)-NS.Pending(3824,group)
     if q<=0 then return 0 end
     local base={}
     for mat in pairs(NS.Items[3824].reagents) do
-        base[mat]=directNeed(mat)-shoppingCount(mat)-NS.Pending(mat)
+        base[mat]=directNeed(mat,group)-shoppingCount(mat)-NS.Pending(mat,group)
     end
     if NS.ShadowPlan then return NS.ShadowPlan(q,false,base,"shopping").craft end
     return NS.db.shadowMode=="craft" and ceil(q/2) or 0
 end
-function NS.Need(id)
-    if not NS.db or not NS.InGroup(id) then return 0 end
-    if id==13423 then return 6*NS.Remaining(13510) end
-    if id==13422 then return ceil(NS.Missing(13423)/NS.Items[13423].yield) end
-    local q=directNeed(id)
-    if id==3372 then q=q+NS.Need(13422) end
-    if id==3824 then return max(0,q-2*NS.ShadowCrafts()) end
+function NS.Need(id,group)
+    if not NS.db or not NS.InGroup(id,group) then return 0 end
+    if id==13423 then return 6*NS.SavedRemaining(13510) end
+    if id==13422 then return ceil(NS.Missing(13423,group)/NS.Items[13423].yield) end
+    local q=directNeed(id,group)
+    if id==3372 then q=q+NS.Need(13422,group) end
+    if id==3824 then return max(0,q-2*NS.ShadowCrafts(group)) end
     local n=NS.Items[3824].reagents[id]
-    return n and q+n*NS.ShadowCrafts() or q
+    return n and q+n*NS.ShadowCrafts(group) or q
 end
-function NS.Missing(id)
-    if not NS.InGroup(id) then return 0 end
-    return max(0,NS.Need(id)-shoppingCount(id)-NS.Pending(id))
+function NS.Missing(id,group)
+    if not NS.InGroup(id,group) then return 0 end
+    return max(0,NS.Need(id,group)-shoppingCount(id)-NS.Pending(id,group))
+end
+-- The Mini pools open recipe quantities, then subtracts the shared supply
+-- once. Reading the other plans must never switch tabs or change a cart.
+function NS.VialSummary(id)
+    local v={need=0,groups={}}
+    for group in pairs(NS.Groups) do
+        local n=NS.Need(id,group)
+        v.groups[group]=n
+        v.need=v.need+n
+    end
+    v.available,v.reserved=shoppingCount(id)
+    v.missing=max(0,v.need-v.available)
+    return v
 end
 function NS.FixedLimit(id)
     if NS.db.aim[id]~=nil then return NS.db.aim[id] end

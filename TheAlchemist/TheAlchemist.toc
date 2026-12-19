@@ -1,7 +1,7 @@
 ## Interface: 16001
 ## Title: |cfff2ce85TheAlchemist|r
 ## Notes: Flasks, Elixiere, Potions und Protections. Kalkulation, AH-Sniper, Einkauf, Herstellung und Gewinne.
-## Version: 1.15.2
+## Version: 1.16.4
 ## Author: TheAlchemist
 ## IconTexture: Interface\AddOns\TheAlchemist\Emblem.tga
 ## OptionalDeps: Auctionator, OneForAll

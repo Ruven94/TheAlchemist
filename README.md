@@ -1,6 +1,6 @@
 # TheAlchemist
 
-**WoW Forever 1.60.1 · Addon 1.15.2 · Deutsch**
+**WoW Forever 1.60.1 · Addon 1.16.4 · Deutsch**
 
 Plane Flasks, Elixiere, Tränke und Schutztränke. TheAlchemist berechnet den Materialbedarf und zeigt dir Stückkosten, Gewinn nach AH-Gebühr und den Preis, ab dem sich die Herstellung lohnt.
 
@@ -13,6 +13,13 @@ Plane Flasks, Elixiere, Tränke und Schutztränke. TheAlchemist berechnet den Ma
 3. Prüfe, dass `AddOns\TheAlchemist\TheAlchemist.toc` direkt dort liegt. Starte WoW neu und aktiviere TheAlchemist in der Addon-Liste.
 
 Auctionator und OneForAll sind optional.
+
+## Neu seit 1.15.2
+
+- **Einkauf** · Wähle **Post · Dieser Reiter**, wenn du mehrere Kategorien vor dem Abholen der Post einkaufst. So bleibt etwa Traumblatt für Elixiere beim Planen von Tränken reserviert. Standardmäßig zählen Käufe für alle Reiter. Die Vormerkungen gelten bis zum Ausloggen oder `/reload`.
+- **Phiolen** · Mit **Phiolen prüfen** öffnest du die Kaufleiste beim Händler erneut. Der Kauf gilt für die aktive Kategorie, nutzt angebrochene Stapel und lässt einen normalen Taschenplatz frei. Prüfe bei einem **Teilkauf** die angezeigte Menge.
+- **Mini** · Zeige auf die goldene Uhr neben der Menge. Sie zeigt die Restzeit für den Auftrag und den gesamten Reiter in Minuten und Sekunden. Die fehlenden Phiolen darunter zählen für alle vier Kategorien zusammen.
+- **Lagerfeuer und Labor** · Rot warnt bei fehlender Ausrüstung. Orange kennzeichnet ein ausgewähltes Gesellen- oder Experten-Kit. Per Rechtsklick wechselst du zwischen mitgeführten Kits.
 
 ## Erste Schritte
 

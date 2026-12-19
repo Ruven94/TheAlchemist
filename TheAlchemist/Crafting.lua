@@ -148,11 +148,16 @@ function C.CheckRecipes()
     if changed then N.Refresh() end
 end
 
+local function plannedCasts(id)
+    if id==13423 then return N.Need(13422) end
+    if id==3824 then return N.ShadowCrafts() end
+    return N.Remaining(id)
+end
 function C.State(id,book)
     local p=N.Items[id]
     if not p or not p.reagents then return end
     book=book or C.Book()
-    local left=id==13423 and N.Need(13422) or id==3824 and N.ShadowCrafts() or N.Remaining(id)
+    local left=plannedCasts(id)
     local can,missing=math.huge,{}
     for mat,n in pairs(p.reagents) do
         local bags=N.Count(mat)
@@ -193,6 +198,96 @@ local function selectRecipe(state)
     end
 end
 local last,request
+-- Forever base times in milliseconds, used only while spell info is
+-- unavailable. Natural Swiftness has a short cast like the other potions.
+local baseMS={[17635]=25000,[17637]=25000,[17636]=25000,[1263078]=10000}
+local function modernCastTime(spell)
+    local info=C_Spell.GetSpellInfo(spell)
+    return info and info.castTime
+end
+local function legacyCastTime(spell)
+    local _,_,_,ms=GetSpellInfo(spell)
+    return ms
+end
+local function duration(spell)
+    local ms=C_Spell and C_Spell.GetSpellInfo and call(modernCastTime,spell)
+    if not (type(ms)=="number" and ms>0 and ms<math.huge) then
+        ms=GetSpellInfo and call(legacyCastTime,spell)
+    end
+    if type(ms)=="number" and ms>0 and ms<math.huge then return ms end
+    return baseMS[spell] or 3000,true
+end
+local function playerCast()
+    if not UnitCastingInfo then return end
+    local _,_,_,startMS,endMS,_,_,_,spell=UnitCastingInfo("player")
+    return spell,startMS,endMS
+end
+local observed,oilArrival
+-- Read-only estimate. Request progress and recipe progress overlap, so a
+-- manually enlarged order can extend the estimate but is never added twice.
+function C.TimeLeft(selected,amount)
+    local now=GetTime()*1000
+    local live,startMS,endMS=call(playerCast)
+    if not (type(live)=="number" and N.Spells[live] and type(startMS)=="number"
+        and type(endMS)=="number" and startMS>=0 and startMS<=now and endMS>startMS and endMS<math.huge) then
+        live=nil
+    elseif not observed or observed.start~=startMS or observed.spell~=live then
+        observed={start=startMS,spell=live}
+    elseif observed.ended then live=nil end
+    -- The input can already suggest the next quantity during an active
+    -- order. Keep the clock on the actual order until the last success.
+    local jobID,jobCount
+    if request and N.InGroup(N.Spells[request.spell]) then
+        jobID,jobCount=N.Spells[request.spell],request.qty-request.done
+    elseif live and N.InGroup(N.Spells[live]) then
+        local n=call(C_TradeSkillUI and C_TradeSkillUI.GetRemainingRecasts)
+        jobID=N.Spells[live]
+        jobCount=type(n)=="number" and n>=1 and n<=9999 and n==math.floor(n) and n or 1
+    elseif selected and N.InGroup(selected) and type(amount)=="number"
+        and amount>=1 and amount<=9999 and amount==math.floor(amount) then
+        jobID,jobCount=selected,amount
+    end
+    local result={casts=0,ms=0,rows={},group=N.db.group}
+    for _,id in ipairs(C.order) do
+        if N.InGroup(id) then
+            local spell=N.Items[id].spell
+            local count=plannedCasts(id)
+            if oilArrival and oilArrival.id==id then
+                -- A confirmed oil cast can precede its bag update. Cap the
+                -- display briefly without changing the shopping plan.
+                if now>=oilArrival.expires or count<=oilArrival.left then oilArrival=nil
+                else count=oilArrival.left end
+            end
+            if id==jobID and (request and request.spell==spell or live==spell) then
+                count=math.max(count,jobCount)
+            end
+            local current=spell==live
+            if current then
+                count=math.max(1,count)
+                if N.Items[id].yield and not observed.count then observed.count=count end
+                result.running=id
+            end
+            if count>0 or id==jobID then
+                local unit,estimated=duration(spell)
+                -- Replace one full cast by its current remaining interval in
+                -- each estimate. The preview never changes the category plan.
+                local delta=current and (math.max(0,endMS-now)-unit) or 0
+                if id==jobID then
+                    result.job={id=id,count=jobCount,ms=jobCount*unit+delta}
+                end
+                if count>0 then
+                    local ms=count*unit+delta
+                    if estimated and (not current or count>1) then result.fallback=true end
+                    result.rows[#result.rows+1]={id=id,count=count,ms=ms}
+                    result.casts=result.casts+count
+                    result.ms=result.ms+ms
+                end
+            end
+        end
+    end
+    return result
+end
+
 -- Cast bars may briefly disappear between two casts in the same native batch.
 function C.BatchPending()
     return request~=nil
@@ -232,6 +327,12 @@ function C.Start(id,count)
     return true,N.Name(id).." angefordert. "..count.." Ansätze, bis zu "..(count*s.yield).." Stück."
 end
 function C.OnCast(event,spell)
+    if observed and observed.spell==spell and not observed.ended then
+        observed.ended=true
+        if observed.count and event=="UNIT_SPELLCAST_SUCCEEDED" then
+            oilArrival={id=N.Spells[spell],left=observed.count-1,expires=GetTime()*1000+1000}
+        end
+    end
     if event=="UNIT_SPELLCAST_SUCCEEDED" then markLearned(spell) end
     if not request or request.spell~=spell then return end
     local name=N.Name(N.Spells[spell])

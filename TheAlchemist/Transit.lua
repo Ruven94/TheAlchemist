@@ -20,20 +20,64 @@ local function refresh()
     if NS.db and NS.Refresh then NS.Refresh() end
 end
 
-function Transit.Pending(id)
-    return pending[id] and pending[id].qty or 0
+-- Record the plan when the player confirms, not when the server answers.
+-- Even in shared mode keep the original allocations for later switching.
+local function purchaseGroup(id)
+    if NS.InGroup(id) then return NS.db and NS.db.group or "flasks" end
+    -- External purchases can concern an ingredient outside the current plan.
+    -- Only infer a different category when the ingredient has just one use.
+    local owner
+    for group in pairs(NS.Groups) do
+        if NS.InGroup(id,group) then
+            if owner then return nil end
+            owner=group
+        end
+    end
+    return owner
+end
+
+function Transit.Pending(id, group)
+    local row = pending[id]
+    if not row then return 0 end
+    local total = 0
+    for _, lot in ipairs(row) do
+        if not group or group == lot.group then total = total + lot.qty end
+    end
+    return total
+end
+
+local function add(id, qty, group)
+    local row = pending[id] or { bags = NS.ReadBagCount(id) }
+    local last = row[#row]
+    if last and last.group == group then
+        last.qty = last.qty + qty
+    else
+        row[#row+1] = { group = group, qty = qty }
+    end
+    pending[id] = row
 end
 
 function Transit.Set(id, qty)
     if not eligible[id] or not integer(qty) then return false end
-    pending[id] = qty > 0 and { qty = qty, bags = NS.Count(id) } or nil
+    pending[id] = nil
+    if qty > 0 then add(id, qty, purchaseGroup(id)) end
     refresh()
     return true
 end
 
 function Transit.Reset(activeOnly)
     if activeOnly then
-        for id in pairs(pending) do if NS.InGroup(id) then pending[id]=nil end end
+        for id, row in pairs(pending) do
+            if NS.InGroup(id) then
+                if NS.UsesSharedMail() then pending[id] = nil
+                else
+                    for i = #row, 1, -1 do
+                        if row[i].group == NS.db.group then table.remove(row,i) end
+                    end
+                    if #row == 0 then pending[id] = nil end
+                end
+            end
+        end
     else
         pending, bids, order = {}, {}, nil
     end
@@ -43,12 +87,20 @@ end
 local function reconcile(id)
     local row = pending[id]
     if not row then return false end
-    local current = NS.Count(id)
-    local arrived = current - row.bags
+    local current = NS.ReadBagCount(id)
+    if not current then return false end
+    local arrived = current - (row.bags or current)
     row.bags = current
     if arrived <= 0 then return false end
-    row.qty = row.qty - arrived
-    if row.qty <= 0 then pending[id] = nil end
+    -- The bag event has no purchase ID. Release the oldest lots first so
+    -- the same increase cannot settle several plans at once.
+    while arrived > 0 and row[1] do
+        local used = math.min(arrived, row[1].qty)
+        arrived = arrived - used
+        row[1].qty = row[1].qty - used
+        if row[1].qty == 0 then table.remove(row, 1) end
+    end
+    if #row == 0 then pending[id] = nil end
     return true
 end
 
@@ -64,7 +116,8 @@ end
 local function credit(request)
     if not request or GetTime() > request.untilTime then return end
     reconcile(request.id)
-    Transit.Set(request.id, Transit.Pending(request.id) + request.qty)
+    add(request.id, request.qty, request.group)
+    refresh()
 end
 
 -- The commodity success event has no item or quantity. Observe only the actual
@@ -75,7 +128,7 @@ local function confirm(id, qty)
     if order and order.untilTime >= now then
         order = {untilTime = now + timeout, ambiguous = (order.ambiguous or 1) + 1}
     elseif integer(id) and eligible[id] and integer(qty) and qty > 0 then
-        order = {id = id, qty = qty, untilTime = now + timeout}
+        order = {id = id, qty = qty, group = purchaseGroup(id), untilTime = now + timeout}
     else
         order = {untilTime = now + timeout, ambiguous = 1}
     end
@@ -93,7 +146,8 @@ local function observeBid(auctionID, amount)
         local row = ah.GetItemSearchResultInfo(key, i)
         if row and row.auctionID == auctionID and row.buyoutAmount == amount
             and integer(row.quantity) and row.quantity > 0 then
-            bids[auctionID] = {id = key.itemID, qty = row.quantity, untilTime = GetTime() + timeout}
+            bids[auctionID] = {id = key.itemID, qty = row.quantity, group = purchaseGroup(key.itemID),
+                untilTime = GetTime() + timeout}
             return
         end
     end

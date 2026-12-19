@@ -819,30 +819,61 @@ local function activeRows(p,rows,y,step,productGap)
     end
     return p.active
 end
+local function materialInfo(id)
+    local counted,total=N.Pending(id),N.Transit.Pending(id)
+    local lines={
+        "Bedarf: "..N.Need(id),
+        "In der Tasche: "..N.Count(id),
+        "Davon reserviert: "..N.Reserved(id),
+    }
+    if not N.Items[id].vendor then
+        lines[#lines+1]="Unterwegs: "..total
+        if total>0 then
+            lines[#lines+1]="Davon angerechnet: "..counted
+            for _,group in ipairs(groupOrder) do
+                local n=N.Transit.Pending(id,group)
+                if n>0 then lines[#lines+1]="   "..groupTitle[group].."   ·   "..n end
+            end
+        end
+    end
+    lines[#lines+1]="Noch fehlend: "..N.Missing(id)
+    return N.Name(id),table.concat(lines,"\n")
+end
 local function shopping()
     local p=newPage("shopping")
     local rows={}
-    local top=label(p,4,0,198,26,"",white,12)
-    local bags=button(p,204,0,208,27,"",function()
+    local top=label(p,4,0,176,26,"",white,12)
+    local bags=button(p,184,0,154,27,"",function()
         local use=N.ToggleBags()
         N.CheckLimits()
         feedback(use and "Die Einkaufsliste berücksichtigt alle Materialien in deinen Taschen." or
-            "Dein aktueller Vorrat bleibt reserviert. Neue Materialien und unterwegs gemeldete Käufe zählen weiter.")
+            "Dein aktueller Vorrat bleibt reserviert. Neue Zugänge zählen weiter. Für die Post gilt der separate Schalter.")
         N.Refresh()
     end)
     tip(bags,function()
         return "Eigene Materialien berücksichtigen","An zieht den Inhalt deiner Taschen ab, auch fertiges Öl und Phiolen. Aus reserviert deinen jetzigen Vorrat für andere Zwecke. Neue Einkäufe und frisch gebrautes Öl zählen weiter. Die Gewinnrechnung bleibt unverändert."
     end)
-    local recipe=button(p,420,0,164,27,"Rezept übernehmen",function() planRecipe(N.Selected()) end)
+    local mail=button(p,344,0,132,27,"",function()
+        local shared=N.ToggleSharedMail()
+        N.CheckLimits()
+        feedback(shared and "Offene AH-Käufe zählen für alle Reiter." or
+            "Offene AH-Käufe zählen nur für den Reiter, in dem du sie getätigt hast.")
+        N.Refresh()
+    end)
+    tip(mail,function()
+        return "Noch nicht abgeholte AH-Käufe",
+            "Bei „Alle Reiter“ zählt jeder passende Kauf. Bei „Dieser Reiter“ bleibt z. B. Traumblatt für Elixiere beim Planen von Tränken außen vor.\n\nDas Addon merkt sich Käufe bis zum Neuladen oder Ausloggen. Nach dem Abholen gilt der Schalter für eigene Materialien."
+    end)
+    local recipe=button(p,482,0,140,27,"Rezept übernehmen",function() planRecipe(N.Selected()) end)
     tip(recipe,function() return "Alchemie-Rezept übernehmen","Wähle ein unterstütztes Rezept in Alchemie und plane direkt die benötigte Menge." end)
-    local restart=button(p,592,0,124,27,"Neuer Einkauf",function()
+    local restart=button(p,628,0,108,27,"Neuer Einkauf",function()
         entry("Neuer Einkauf",{},function()
             for _,id in ipairs(N.ActiveProducts()) do N.db.done[id]=0 end
             N.ResetReserve(true);N.CheckLimits()
         end,"Setzt den Fortschritt dieser Kategorie zurück. Bei ausgeschalteten eigenen Materialien wird ihr jetziger Vorrat neu reserviert. Preise und Verkäufe bleiben erhalten.")
     end)
     tip(restart,function() return "Herstellungsfortschritt zurücksetzen","Die Planmengen aus der Übersicht gelten erneut vollständig. Bei ausgeschalteten eigenen Materialien wird der aktuelle Vorrat neu reserviert." end)
-    button(p,726,0,190,27,"Fehlendes in Auctionator",function() openSearch() end)
+    button(p,742,0,174,27,"Fehlendes in Auctionator",function() openSearch() end)
     header(p,32,{{8,170,"Zutat","LEFT"},{176,53,"Bedarf"},{236,50,"Tasche"},{291,50,"Fehlt"},{350,84,"Ø aktuell"},{442,84,"Zielpreis"},{536,91,"Einkauf"},{634,95,"Zum Ziel"},{740,104,"Preisquelle","LEFT"},{851,57,"Suche"}})
     for i,id in ipairs(N.Materials) do
         local p=point(CreateFrame("Frame",nil,p),p,0,55,916,26)
@@ -854,14 +885,25 @@ local function shopping()
         local amounts=point(CreateFrame("Frame",nil,p),p,176,y,166,26)
         amounts:EnableMouse(true)
         tip(amounts,function()
-            return N.Name(id),("Tascheninhalt: %d\nDavon reserviert: %d\nUnterwegs: %d\nEinkaufen: %d"):format(N.Count(id),N.Reserved(id),N.Pending(id),N.Missing(id))
+            return materialInfo(id)
         end)
         if not N.Items[id].vendor then
             button(p,856,y+3,52,23,"AH",function() openSearch(id,N.Missing(id)) end)
         else r.packs=label(p,849,y+3,60,23,"Händler",dim,11,"RIGHT") end
         rows[i]=r
     end
-    local total=label(p,5,380,781,24,"",gold,12)
+    local total=label(p,5,380,754,24,"",gold,12)
+    local checkVials=button(p,767,379,149,23,"Phiolen prüfen",function()
+        ui.reopenVendor()
+        local cart=N.Vendor.Rescan()
+        local note=cart and (cart.reason or (cart.spaceLimited and "Teilkauf möglich. Ein Taschenplatz bleibt frei.") or "Phiolen bereit. Bitte Mengen und Preis prüfen.") or
+            "Öffne einen Händler für Alchemiebedarf."
+        feedback(groupTitle[N.db.group].."   ·   "..note)
+        N.Refresh()
+    end)
+    tip(checkVials,function()
+        return "Phiolen prüfen","Liest die Händlerangebote erneut und öffnet die Leiste bei Bedarf. Erst „Phiolen kaufen“ gibt Gold aus."
+    end)
     local detail=button(p,0,405,714,30,"",function() N.Discounts.Cycle() end)
     tip(detail,N.Discounts.Status)
     local start=button(p,726,405,190,30,"Einkauf starten",function()
@@ -881,10 +923,13 @@ local function shopping()
         end
         local oil=N.InGroup(13423) and 13423 or N.InGroup(3824) and 3824
         local demand=oil and (oil==3824 and N.Remaining(13459) or N.Need(oil)) or 0
-        local note=demand>0 and ("   ·   Öl %d/%d"):format(N.Count(oil)-N.Reserved(oil),demand) or ""
-        set(top,("Fertig %d/%d"):format(all-left,all)..note)
+        local note=demand>0 and ("  ·  Öl %d/%d"):format(N.Count(oil)-N.Reserved(oil),demand) or ""
+        set(top,("%d/%d fertig"):format(all-left,all)..note)
         set(bags.txt,"Eigene Materialien: "..(N.UsesBags() and "an" or "aus"),N.UsesBags() and jade or gold)
         paint(bags.bg,N.UsesBags() and colors.primary or colors.custom)
+        local shared=N.UsesSharedMail()
+        set(mail.txt,shared and "Post · Alle Reiter" or "Post · Dieser Reiter",shared and jade or gold)
+        paint(mail.bg,shared and colors.primary or colors.custom)
         local thin=0
         for _,r in ipairs(active) do
             local id=r.id
@@ -1601,7 +1646,7 @@ local function watch()
         local amounts=point(CreateFrame("Frame",nil,line),line,31,0,177,30)
         amounts:EnableMouse(true)
         tip(amounts,function()
-            return N.Name(id),("Bedarf: %d\nIn der Tasche: %d\nDavon reserviert: %d\nUnterwegs: %d\nNoch fehlend: %d"):format(N.Need(id),N.Count(id),N.Reserved(id),N.Pending(id),N.Missing(id))
+            return materialInfo(id)
         end)
         local reference=point(CreateFrame("Frame",nil,line),line,210,0,149,30)
         reference:EnableMouse(true)
@@ -1710,7 +1755,8 @@ local function watch()
     tip(test,function() return "Trefferton testen","Spielt den Dreiklang einmal über den WoW-Masterkanal. Deine Lautstärkeeinstellungen bleiben unverändert." end)
     button(p,750,401,166,26,"Unterwegs leeren",function()
         entry("Vorgemerkte Einkäufe",{},function() N.Transit.Reset(true) end,
-            "Bereits gekaufte, noch nicht abgeholte Zutaten dieser Kategorie erscheinen wieder als fehlend. Das betrifft auch gemeinsame Zutaten. Deine Belege bleiben erhalten.")
+            N.UsesSharedMail() and "Löscht alle Vormerkungen für Zutaten dieser Kategorie, auch aus anderen Reitern. Deine Belege bleiben erhalten."
+            or "Löscht nur die Vormerkungen dieses Reiters. Andere Reiter und deine Belege bleiben erhalten.")
     end)
     local updatePurchase=buyPanel(p)
     p.update=function()
@@ -1762,7 +1808,7 @@ local function watch()
         populate(global,percentText(S.GlobalPercent()),jade)
         set(globalMode.txt,labels[S.GlobalMode()],jade)
         set(clear.txt,"Ausnahmen löschen ("..exceptions..")",exceptions>0 and gold or dim)
-        set(info,underway.." Stück unterwegs     ·     "..unknown.." offene Zutaten ohne Limit     ·     Eigene Materialien: "..(N.UsesBags() and "an" or "aus").."     ·     Referenz aus früheren AH-Preisen.")
+        set(info,underway.." unterwegs   ·   Post für "..(N.UsesSharedMail() and "alle Reiter" or "diesen Reiter").."   ·   "..unknown.." Zutaten ohne Limit   ·   Eigene Materialien: "..(N.UsesBags() and "an" or "aus").."   ·   Referenz aus früheren AH-Preisen.")
         updatePurchase()
     end
 end
@@ -1876,14 +1922,89 @@ local function makeCraftKey()
     ui.syncCraftKey=sync
 end
 
+local function miniTime(parent,selection)
+    local face=point(CreateFrame("Frame",nil,parent),parent,294,94,24,25)
+    face:EnableMouse(true)
+    local bg=rect(face,0,0,24,25,ink)
+    -- Draw the face and the hands without relying on a clock font glyph.
+    for i,span in ipairs({3,5,6,7,8,8,9}) do
+        rect(face,12-span,2+i,2*span,20-2*i,gold,"BORDER")
+        rect(face,14-span,4+i,2*span-4,16-2*i,ink,"ARTWORK")
+    end
+    rect(face,11,7,2,6,gold,"OVERLAY")
+    rect(face,11,11,5,2,gold,"OVERLAY")
+    local function clock(ms)
+        local seconds=math.ceil(ms/1000)
+        return ("%d Min %02d Sek"):format(math.floor(seconds/60),seconds%60)
+    end
+    local function draw(opening)
+        if not opening and not GameTooltip:IsOwned(face) then return end
+        local estimate=N.Craft.TimeLeft(selection())
+        local job=estimate.job
+        -- Keep the time in the primary text even when the tooltip skin
+        -- hides a secondary column. The quantity is already in the edit box.
+        local line=job and ("Auftrag   ·   "..clock(job.ms)) or "Kein Auftrag"
+        GameTooltip:ClearLines()
+        GameTooltip:AddLine(line,.95,.81,.52)
+        GameTooltip:AddLine(groupTitle[estimate.group].." gesamt   ·   "..clock(estimate.ms),.54,.89,.69)
+        GameTooltip:Show()
+    end
+    face:SetScript("OnEnter",function(self)
+        paint(bg,colors.activeTab)
+        GameTooltip:SetOwner(self,"ANCHOR_RIGHT")
+        draw(true)
+    end)
+    local function leave(self)
+        paint(bg,ink)
+        if GameTooltip:IsOwned(self) then GameTooltip:Hide() end
+    end
+    face:SetScript("OnLeave",leave)
+    face:SetScript("OnHide",leave)
+    return draw
+end
+local function miniVials(parent)
+    rect(parent,10,185,308,1,edge)
+    label(parent,10,186,159,18,"Fehlende Phiolen",white,11)
+    label(parent,170,186,148,18,"Alle 4 Kategorien",dim,11,"RIGHT")
+    local names=GetLocale and GetLocale()=="deDE" and {"Kristall","Magie","Blei"} or {"Crystal","Imbued","Leaded"}
+    local cards={}
+    for i,id in ipairs({8925,18256,3372}) do
+        local card=panelFrame(parent,10+(i-1)*104,205,100,36)
+        local pic=icon(card,6,6,id,24)
+        pic:EnableMouse(false)
+        card:EnableMouse(true)
+        label(card,36,1,61,16,names[i],dim,11)
+        local count=label(card,36,16,61,19,"",gold,14)
+        tip(card,function()
+            local v=N.VialSummary(id)
+            local lines={}
+            for _,group in ipairs(groupOrder) do
+                lines[#lines+1]=groupTitle[group].."   ·   "..v.groups[group]
+            end
+            lines[#lines+1]=("Gesamtbedarf %d   ·   Verfügbar %d"):format(v.need,v.available)
+            if v.reserved>0 then lines[#lines+1]="Reserviert   ·   "..v.reserved end
+            lines[#lines+1]="Es fehlen "..v.missing.." Stück über alle Reiter."
+            lines[#lines+1]="\nDer Händlerkauf gilt nur für "..groupTitle[N.db.group].."."
+            return N.Name(id),table.concat(lines,"\n")
+        end)
+        cards[i]={id=id,count=count,pic=pic}
+    end
+    return function()
+        for _,c in ipairs(cards) do
+            local missing=N.VialSummary(c.id).missing
+            c.pic.update(c.id)
+            set(c.count,missing,missing>0 and gold or jade)
+        end
+    end
+end
 local function miniFrame()
     local craft=N.Craft
     mini=CreateFrame("Frame","TheAlchemistMini",UIParent)
     mini:SetFrameStrata("MEDIUM")
-    mini:SetSize(328,189)
+    mini:SetSize(328,249)
     mini:Hide()
     drag(mini,"mini")
-    rect(mini,0,0,328,189,ink)
+    rect(mini,0,0,328,249,ink)
     rect(mini,0,0,328,2,colors.brass,"BORDER")
     emblem(mini,9,6,22)
     label(mini,37,5,126,23,"TheAlchemist",gold,14)
@@ -1902,6 +2023,7 @@ local function miniFrame()
     tip(category,function() return "Kategorie wechseln","Die Auswahl gilt auch im Hauptfenster." end)
     button(mini,293,6,25,21,"x",function() N.ToggleMini() end)
     local status=label(mini,10,162,308,22,"",dim,11,"CENTER")
+    local updateVials=miniVials(mini)
     local message,untilTime
     local function notice(text)
         message,untilTime=text,GetTime()+4
@@ -1920,10 +2042,18 @@ local function miniFrame()
     -- or inventory event uses an item. Right-click only selects the next kit.
     local kits={279981,279961,279974}
     local kitNames={[279981]="Basis",[279961]="Geselle",[279974]="Experte"}
+    local orange="FFAD44"
     local function kit()
-        if kitNames[N.db.campKit] then return N.db.campKit end
-        for _,id in ipairs(kits) do if N.Count(id)>0 then return id end end
-        return kits[1]
+        local preferred=kitNames[N.db.campKit] and N.db.campKit
+        local chosen,count,unknown
+        for _,id in ipairs(kits) do
+            local n=N.ReadBagCount(id)
+            if not n then unknown=true
+            elseif n>0 and (not chosen or id==preferred) then chosen,count=id,n end
+        end
+        if chosen then return chosen,count end
+        if unknown then return preferred or kits[1],nil end
+        return preferred or kits[1],0
     end
     local function cooldown(id)
         local get=C_Item and C_Item.GetItemCooldown or GetItemCooldown
@@ -1965,32 +2095,58 @@ local function miniFrame()
         b:RegisterForClicks("LeftButtonUp","RightButtonUp")
         b:SetAttribute("useOnKeyDown",false)
         b:SetAttribute("type1","item")
-        rect(b,0,0,150,49,panel)
+        -- Concentric translucent edges keep the warning visible even over
+        -- a dark item icon. They do not intercept the placement click.
+        local halo=rect(b,-3,-3,156,55,"FF382D","BACKGROUND",-3)
+        local glow=rect(b,-1,-1,152,51,"FF4B38","BACKGROUND",-2)
+        local rim=rect(b,0,0,150,49,"FF604E","BACKGROUND",-1)
+        local face=rect(b,2,2,146,45,panel)
+        halo:SetAlpha(.17)
+        glow:SetAlpha(.50)
         rect(b,0,0,150,49,jade,"HIGHLIGHT"):SetAlpha(.12)
         local pic=texture(b,7,9,31)
         label(b,45,4,103,20,fire and "Lagerfeuer" or "Alchemy Lab",white,12)
         local detail=label(b,45,24,103,20,"",dim,11)
+        local higherKit
         tip(b,function()
             local name=C_Item and C_Item.GetItemNameByID or GetItemInfo
             local title=(name and name(b.itemID)) or (fire and "Lagerfeuer · "..kitNames[b.itemID] or "Alchemy Lab")
-            if fire then return title,"Linksklick stellt das ausgewählte Feuer auf. Rechtsklick wechselt zwischen vorhandenen Kits.\nBasis, Geselle und Experte benötigen Kochkunst 1, 90 bzw. 220." end
+            if fire then
+                local warning=higherKit and "|cffffad44Ein Linksklick verbraucht dieses höherwertige Kit. Für das Labor reicht ein Basis-Kit.|r\n\n" or ""
+                return title,warning.."Linksklick stellt das ausgewählte Feuer auf. Rechtsklick wechselt zwischen vorhandenen Kits.\nBasis, Geselle und Experte benötigen Kochkunst 1, 90 bzw. 220."
+            end
             return title,"Linksklick stellt das Labor an einem nahen Lagerfeuer auf. Ein vorhandenes Feuer genügt.\nBenötigt Alchemie 300. Eine Stunde gemeinsame Abklingzeit für Lagererweiterungen."
         end)
         local function update()
-            local id=fire and kit() or N.Lab
+            local id,n
+            if fire then id,n=kit() else id,n=N.Lab,N.ReadBagCount(N.Lab) end
             if b.itemID~=id then
                 b.itemID=id
                 b:SetAttribute("item1","item:"..id)
                 if C_Item and C_Item.RequestLoadItemDataByID then pcall(C_Item.RequestLoadItemDataByID,id) end
             end
             pic(id)
-            local n=N.Count(id)
+            local missing=n==0
+            -- Warn for the kit actually bound to left-click, including an
+            -- automatic fallback. A remembered but empty kit is not a cost.
+            local higher=fire and id~=kits[1] and n~=nil and n>0
+            if higherKit~=higher then
+                higherKit=higher
+                paint(halo,higher and "FF850D" or "FF382D")
+                paint(glow,higher and "FF901C" or "FF4B38")
+                paint(rim,higher and "FF9F2A" or "FF604E")
+            end
+            halo:SetShown(missing or higher)
+            glow:SetShown(missing or higher)
+            rim:SetShown(missing or higher)
+            paint(face,missing and colors.unlearned or higher and colors.custom or panel)
+            if not n then set(detail,"Bestand offen",muted);return end
+            if missing then set(detail,"0   ·   fehlt",red);return end
             local state=InCombatLockdown() and "Im Kampf" or cooldown(id)
-            if n==0 and (not state or state=="bereit") then state="fehlt" end
             local caption=fire and (n.." × "..kitNames[id]) or (n.." × Labor")
             if state and state~="bereit" then caption=n.."   ·   "..state
             elseif not fire and state then caption=n.."   ·   "..state end
-            set(detail,caption,n>0 and (not state or state=="bereit") and jade or dim)
+            set(detail,caption,higher and orange or (not state or state=="bereit") and jade or dim)
         end
         b:SetScript("PostClick",function(self,mouse)
             if ui.focus then ui.focus:ClearFocus() end
@@ -2004,7 +2160,7 @@ local function miniFrame()
                     if id~=self.itemID and N.Count(id)>0 then
                         N.db.campKit=id
                         update()
-                        notice("Ausgewähltes Kit · "..kitNames[id])
+                        notice("Bevorzugtes Kit · "..kitNames[id])
                         return
                     end
                 end
@@ -2045,7 +2201,7 @@ local function miniFrame()
         return #name>28 and short(id) or name
     end
     local buttons={}
-    menu=point(CreateFrame("Frame",nil,mini),mini,0,190,328,207)
+    menu=point(CreateFrame("Frame",nil,mini),mini,0,250,328,207)
     menu:SetFrameStrata("DIALOG")
     menu:SetClampedToScreen(true)
     menu:EnableMouse(true)
@@ -2080,17 +2236,17 @@ local function miniFrame()
         tip(b,function() return N.Name(b.recipe),"Klick übernimmt das Rezept und schlägt die offene Menge vor." end)
         buttons[i]=b
     end
-    local pick=button(mini,10,92,243,29,"",function()
+    local pick=button(mini,10,92,225,29,"",function()
         if menu:IsShown() then menu:Hide();return end
         if group~=N.db.group then N.Refresh();return end
         drawMenu()
         menu:Show()
     end)
     local selectedIcon=texture(pick,4,4,21)
-    local recipeName=label(pick,31,1,190,27,"",white,12)
-    label(pick,220,1,20,27,"v",gold,12,"CENTER")
+    local recipeName=label(pick,31,1,172,27,"",white,12)
+    label(pick,202,1,20,27,"v",gold,12,"CENTER")
     tip(pick,function() return N.Name(selected),"Rezept wählen. Oben stehen offene und sofort herstellbare Ansätze." end)
-    local amount=edit(mini,261,95,57,function(text)
+    local amount=edit(mini,241,95,47,function(text)
         local n=tonumber(text)
         if text~="" and (not n or n<1 or n>9999 or n~=math.floor(n)) then
             invalid=true
@@ -2102,6 +2258,13 @@ local function miniFrame()
     tip(amount,function()
         local oil=selected and N.Items[selected].yield==2
         return "Anzahl der Ansätze","Zum Zurücksetzen Feld leeren."..(oil and " Pro Ölansatz entstehen zwei Stück." or "")
+    end)
+    local planned
+    local updateTime=miniTime(mini,function()
+        -- Ignore the automatic "1" shown when no order is selected.
+        if not invalid and (planned or picked or custom or amount:HasFocus()) then
+            return selected,tonumber(amount:GetText())
+        end
     end)
     local opener=button(mini,10,129,308,31,"Alchemie öffnen",function()
         menu:Hide()
@@ -2173,6 +2336,7 @@ local function miniFrame()
     mini.update=function()
         updateFire()
         updateLab()
+        updateVials()
         local book=craft.Book()
         if not selected or profile~=N.db or group~=N.db.group then
             if amount:HasFocus() then amount:ClearFocus() end
@@ -2210,6 +2374,8 @@ local function miniFrame()
         selectedIcon(selected)
         set(recipeName,formatName(selected))
         populate(amount,tostring(count),custom and gold or jade)
+        planned=s.left>0
+        updateTime()
         opener:SetShown(not fight and not s.mode and not craft.alternate)
         alternate:SetShown(not fight and not s.mode and craft.alternate==true)
         start:SetShown(fight or s.mode~=nil)
@@ -2227,8 +2393,12 @@ local function miniFrame()
             set(status,s.reason or (s.can.." möglich   ·   Menge reduzieren."),gold)
         else set(status,hint,dim) end
     end
-    local elapsed=0
+    local elapsed,tick=0,0
     mini:SetScript("OnUpdate",function(_,dt)
+        -- Refresh only the clock between bag and spell events. Never rebuild
+        -- the profession list or change the selected recipe on a timer tick.
+        tick=tick+dt
+        if tick>=.25 then tick=0;updateTime() end
         elapsed=elapsed+dt
         if elapsed<1 then return end
         elapsed=0
@@ -2440,7 +2610,10 @@ local function vendorPanel()
     tip(purchase,function()
         local plan=displayed
         if not plan then return end
-        local detail={"Dieser Klick gibt direkt "..moneyOrDash(plan.total).." beim Händler aus."}
+        local detail={groupTitle[plan.group].."   ·   Dieser Klick gibt direkt "..moneyOrDash(plan.total).." beim Händler aus."}
+        if plan.freeSlots then
+            detail[#detail+1]=("Freie Taschenplätze vorher %d   ·   danach %d"):format(plan.freeSlots,plan.freeSlots-plan.slotsUsed)
+        end
         for _,r in ipairs(plan.rows) do
             detail[#detail+1]=N.Name(r.id)..": "..r.need.." fehlen, "..r.qty.." kaufen ("..r.qty/r.size.." × "..r.size..")."
         end
@@ -2449,15 +2622,16 @@ local function vendorPanel()
     end)
     return function()
         local plan=N.Vendor.Plan()
-        if not plan or not plan.visible or dismissed==plan.visit or (dialog and dialog:IsShown())
-            or (#plan.rows==0 and not plan.busy and #plan.missing==0) then
+        if not N.Vendor.ShowPanel(plan) or dismissed==plan.visit or (dialog and dialog:IsShown()) then
             bar:Hide()
             return
         end
         displayed=plan
         local partial=#plan.missing>0
-        local note=plan.reason or (partial and "Teilkauf. Offen bleibt "..table.concat(plan.missing,", ")..".")
-            or ("Eigene Materialien: "..(N.UsesBags() and "an" or "aus").."   ·   Händlerpreis   ·   Ein Klick kauft die angezeigten Mengen.")
+        local note=plan.reason or (plan.spaceLimited and "Teilkauf   ·   Ein Taschenplatz bleibt frei. Den Rest später kaufen.")
+            or (partial and "Teilkauf. Offen bleibt "..table.concat(plan.missing,", ")..".")
+            or "Ein Taschenplatz bleibt frei. Ein Klick kauft die angezeigten Mengen."
+        note=groupTitle[plan.group].."   ·   "..note
         set(message,note,(plan.reason or partial) and gold or dim)
         for i,v in ipairs(slots) do
             local row=plan.rows[i]
@@ -3418,7 +3592,7 @@ end
 function N.Draw()
     if not win then
         local cart=N.Vendor.Plan()
-        if cart and cart.visible and #cart.rows>0 then N.MakeUI() end
+        if N.Vendor.ShowPanel(cart) then N.MakeUI() end
         return
     end
     ui.updateVendor()
@@ -3481,7 +3655,7 @@ function N.MakeUI()
     end)
     tip(ui.fee,function() return "AH-Gebühr wechseln","Zwischen 5 % und 15 % für die Kalkulation wechseln. Die Abrechnung im Briefkasten zählt separat." end)
     ui.pin=button(win,RAIL+589,13,79,29,"",function() N.ToggleMini() end)
-    tip(ui.pin,function() return "Mini-Herstellung","Lagerfeuer, Labor und Herstellung. Bleibt nach dem Schließen des Hauptfensters sichtbar." end)
+    tip(ui.pin,function() return "Mini-Herstellung","Lagerfeuer, Labor, Herstellung und fehlende Phiolen aller vier Kategorien. Bleibt nach dem Schließen des Hauptfensters sichtbar." end)
     ui.scanScope=button(win,RAIL+676,13,111,29,"",function()
         N.db.scanMode=scanScopes[N.ScanScope()].next
         N.Refresh()
@@ -3504,7 +3678,7 @@ function N.MakeUI()
     ui.updateVendor=vendorPanel()
     rect(win,9,546,W+RAIL-25,1,edge,"BORDER")
     ui.status=label(win,16,548,868,26,"",dim,11)
-    label(win,RAIL+802,548,128,26,"/alch   v1.15.2",muted,11,"RIGHT")
+    label(win,RAIL+802,548,128,26,"/alch   v1.16.4",muted,11,"RIGHT")
     win:SetScript("OnShow",function()
         ui.syncCraftKey()
         if ui.page=="watch" then N.WatchVisibility() end

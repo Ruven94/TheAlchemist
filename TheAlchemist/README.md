@@ -1,4 +1,4 @@
-# TheAlchemist 1.15.2
+# TheAlchemist 1.16.4
 
 Planung, Einkauf, Herstellung, Preistrends, AH-Verkauf und Verkaufsbuch für WoW Forever 1.60.1 (Interface 16001). Die Oberfläche ist deutsch. Artikelnamen kommen aus dem Spiel. Alle Werte und Pläne werden je Charakter gespeichert.
 
@@ -62,6 +62,18 @@ Pro Stunde zählt höchstens eine vergleichbare Messung. Die Rechnung verwendet 
 2. **Alchemy Lab** verwendet ein fertiges Labor aus der Tasche. Du brauchst Alchemie 300 und ein Feuer in Reichweite. Beide Symbole zeigen Bestand und Abklingzeit. Das [Labor](https://www.wowhead.com/forever/item=279990/alchemy-laboratory) teilt seine einstündige Abklingzeit mit anderen Lagererweiterungen. Bestätige gegebenenfalls das Ziel im Spiel.
 3. Klicke auf den Rezeptnamen. Der Mini zeigt sechs Rezepte der aktiven Kategorie, bei Flasks einschließlich Stonescale Oil und bei Protections einschließlich Shadow Oil. Offene, sofort herstellbare Rezepte stehen oben. Prüfe die Zahl der Ansätze oder gib sie selbst ein. Leeren und Enter stellen die vorgeschlagene Menge wieder her.
 4. Öffne bei Bedarf **Alchemie** und klicke anschließend auf die Herstellungstaste oder drücke **F**. Erst nach bestätigtem Abschluss kann der Mini das nächste offene Rezept derselben Kategorie vorwählen. Jede weitere Charge erfordert einen neuen Klick oder Tastendruck. Im Kampf sind Aufbau und Herstellung gesperrt.
+
+**Orange** warnt beim Lagerfeuer, wenn ein Linksklick ein Gesellen- oder Experten-Kit verbrauchen würde. Für das Labor reicht ein Basis-Kit. Per Rechtsklick wechselst du zwischen mitgeführten Kits. Die Warnung gilt auch, wenn der Mini automatisch auf ein höheres Kit wechselt.
+
+**Rot** bedeutet, dass du kein Labor oder kein Lagerfeuer-Kit in der Tasche hast. Ist das bevorzugte Kit aufgebraucht, zeigt der Mini ein anderes mitgeführtes Kit an. Sobald das bevorzugte Kit wieder da ist, wählt der Mini es erneut aus. Eine Abklingzeit allein löst keine Warnung aus.
+
+Zeige im Mini auf das **Uhrsymbol rechts neben der Menge**. Die Uhr zeigt beide Zeiten in Minuten und Sekunden, auch über eine Stunde hinaus. Oben steht die geschätzte Zeit für den ausgewählten Auftrag. Sobald die Herstellung läuft, zählt dort die Restzeit herunter. Darunter steht die Gesamtzeit aller offenen Ansätze im aktiven Reiter. Die Stückzahl bleibt im Mengenfeld. Eine Änderung im Mengenfeld ändert nur die Vorschau des Auftrags. Die Uhr löst keine Herstellung aus.
+
+Der Mini zählt auch Ansätze mit fehlenden Zutaten. Bei selbst gebrautem Öl zählt jeder noch nötige Ansatz einmal, auch wenn er zwei Öl ergibt. Eine im Addon gestartete größere Charge zählt mit ihrer tatsächlich angeforderten Menge. Für den laufenden Ansatz zählt nur die verbleibende Zeit. Nach einem Abbruch bleibt der nicht abgeschlossene Ansatz offen. Einkauf, Laufwege, Wartezeiten und Rezeptwechsel kommen zur reinen Herstellungszeit hinzu.
+
+TheAlchemist liest die Zeiten aus dem Spiel. Solange für ein Rezept keine Zeit verfügbar ist, verwendet der Mini Grundwerte für WoW Forever. Dabei unterscheiden sich beispielsweise [Distilled Wisdom](https://www.wowhead.com/forever/spell=17636/flask-of-distilled-wisdom) mit 25 Sekunden und [Natural Swiftness](https://www.wowhead.com/forever/spell=1293562/flask-of-natural-swiftness) mit 3 Sekunden.
+
+**Fehlende Phiolen** zeigt für jede Sorte die noch fehlende Stückzahl aller vier Kategorien. Der Mini summiert die offenen Aufträge einschließlich Labor und selbst gebrauter Öle und zieht den verfügbaren Vorrat einmal ab. Bereits hergestellte Produkte und vorhandenes Öl reduzieren den Bedarf. Zeige auf eine Sorte, um die Aufteilung nach Kategorien zu sehen. Der Händlerkauf bezieht sich weiterhin nur auf die aktive Kategorie.
 
 ### Mit F den nächsten Auftrag starten
 
@@ -178,7 +190,7 @@ Ist ein Rezept nicht verfügbar, prüfe die fehlenden Zutaten, deine erlernten R
 ## In zwei Minuten zum ersten Einkauf
 
 1. Öffne **/alch plan**, wähle links die Kategorie und trage die Mengen ein. Alternativ wählst du in Alchemie ein unterstütztes Produkt und klickst am oberen Fensterrand auf **TheAlchemist**, dann im Einkauf auf **Rezept übernehmen**. **Übernehmen** öffnet die zugehörige Kategorie. **Nur diese Sorte** setzt die übrigen Planmengen und deren Fortschritt ausschließlich in dieser Kategorie auf 0.
-2. Wähle im Reiter **Einkauf**, ob deine eigenen Materialien zählen. Prüfe die blau markierten Zielpreise in Gold pro Stück. Im Feld **Ø aktuell** kannst du einen Stückpreis fixieren. Enter bestätigt, Esc verwirft. Löschen und Enter stellen die Automatik wieder her.
+2. Wähle im Reiter **Einkauf**, ob deine eigenen Materialien zählen. Planst du mehrere Einkäufe vor dem Abholen der Post, wähle **Post · Dieser Reiter**. Prüfe die blau markierten Zielpreise in Gold pro Stück. Im Feld **Ø aktuell** kannst du einen Stückpreis fixieren. Enter bestätigt, Esc verwirft. Löschen und Enter stellen die Automatik wieder her.
 3. Klicke **Einkauf starten**. Bei geöffnetem AH startet damit der Sniper. Außerhalb des AH bereitest du den Einkauf vor. Wenn Auctionator aktiv ist, erhält er die temporäre Liste **TheAlchemist - Bedarf** mit Mengen und verfügbaren Preisgrenzen.
 4. Falls du das AH erst jetzt öffnest, klicke dort auf **Sniper starten**. Im Reiter **Sniper** kannst du unten den **Globalen Abschlag** eintragen. Drücke Enter. Prüfe im Trefferbalken die Menge und die Summe. Sobald **Leertaste · Sofortkauf** erscheint, gibt ein Tastendruck den angezeigten Kauf frei. **Prüfen** öffnet die gesonderte Preisprüfung.
 5. Öffne den Briefkasten zum Einlesen der AH-Belege. Warte bei vielen Briefen auf das Nachladen. Besuche einen Alchemiehändler und klicke nach Prüfung der angezeigten Mengen auf **Phiolen kaufen**. Stelle bei Bedarf zuerst die Öle und dann die Produkte her. **Einkauf beenden** stoppt die Überwachung.
@@ -223,13 +235,26 @@ Unteilbare Auktionen werden als ganze Stapel bewertet. Die Einkaufsliste zeigt d
 - **Eigene Materialien aus** reserviert rechnerisch den Vorrat beim Umschalten. Neue Zugänge, abgeholte Einkäufe und frisch gebrautes Öl zählen weiter. Das gilt auch für den Sniper, Auctionator und den Phiolenknopf. Die Spalte **Tasche** zeigt die reale Stückzahl. Der Tooltip nennt die Reserve. Sie sperrt keine Gegenstände im Spiel. Die Herstellung kann alle tatsächlich verfügbaren Zutaten nutzen.
 - **Neuer Einkauf** setzt nur den Herstellungsfortschritt der aktiven Kategorie zurück. Ist die Anrechnung ausgeschaltet, wird ihr aktueller Zutatenvorrat neu reserviert. Die Gewinnrechnung bewertet weiterhin alle verbrauchten Zutaten.
 
-Bestätigte, noch unterwegs befindliche AH-Käufe mindern in beiden Modi die offene Menge. „Unterwegs“ gilt für die aktuelle Sitzung. Nach einem Neustart zuerst die Post abholen. Bei einer falschen Vormerkung hilft **Unterwegs leeren** im Sniper. Der Knopf setzt die Vormerkungen für Zutaten der aktiven Kategorie zurück. Das betrifft auch gemeinsam genutzte Zutaten. Bank und andere Charaktere werden nicht einbezogen.
+### Noch nicht abgeholte AH-Käufe
+
+Im **Einkauf** regelt der Schalter **Post** unabhängig von den Taschen, welche bestätigten Einkäufe für Einkaufsliste, Auctionator und Sniper zählen. Der Modus bleibt pro Charakter gespeichert. Beim Umschalten bleiben die Vormerkungen erhalten.
+
+- **Post · Alle Reiter** ist die Voreinstellung. Jeder Reiter berücksichtigt alle passenden Käufe.
+- **Post · Dieser Reiter** rechnet jeden Kauf der beim Bestätigen gewählten Kategorie an. Hast du 20 Traumblatt für Elixiere gekauft, bleiben beim Wechsel zu Potions alle 24 dort benötigten Traumblatt offen. Die für Potions gekauften Mengen zählen sofort für diesen Reiter.
+
+Zeige im Einkauf auf die Mengen einer Zutat, um die Aufteilung zu prüfen. Bei externen Käufen außerhalb der passenden Kategorie erkennt das Addon eine eindeutige Verwendung automatisch. Mehrdeutige Käufe zählen dann nur bei **Alle Reiter**.
+
+Die Vormerkungen gelten bis zum Ausloggen oder **/reload**. Danach zuerst die Post abholen. Sobald Zutaten in den Taschen ankommen, greift die Einstellung **Eigene Materialien**. Bei mehreren Vormerkungen derselben Zutat reduziert ein Taschenzugang zuerst die älteste. Das Spiel liefert dabei keine Kaufnummer. Bei einer falschen Zuordnung hilft **Unterwegs leeren** im Sniper. Im getrennten Modus löscht der Knopf nur die Vormerkungen der aktiven Kategorie, im gemeinsamen Modus alle Vormerkungen für deren Zutaten. Die Belege bleiben erhalten.
 
 ### Phiolen beim Händler kaufen
 
-Öffne einen passenden Händler. Bei offenem Bedarf erscheint die Einkaufsleiste auch bei geschlossenem Hauptfenster. Sie zeigt die Sorten, Stückzahlen, Packungen und den Gesamtpreis. **Phiolen kaufen gibt mit einem Klick Gold aus.** Der Knopf kauft die angezeigten Mengen zum tatsächlichen Händlerpreis. Bei 7 fehlenden Phiolen und einer Packungsgröße von 5 sind das 10 Stück. In die Herstellung gehen nur die 7 verbrauchten Stück ein. Schließt du die Leiste über **X**, öffnet der Reiter **Einkauf** sie erneut.
+Öffne einen passenden Händler. Bei offenem Bedarf in der aktiven Kategorie erscheint die Einkaufsleiste auch bei geschlossenem Hauptfenster. Sie zeigt die Sorten, Stückzahlen, Packungen und den Gesamtpreis. **Phiolen kaufen gibt mit einem Klick Gold aus.** Der Knopf kauft die angezeigten Mengen zum tatsächlichen Händlerpreis. Bei 7 fehlenden Phiolen und einer Packungsgröße von 5 sind das 10 Stück. In die Herstellung gehen nur die 7 verbrauchten Stück ein.
 
-Bei fehlenden Sorten, begrenztem Angebot oder mehr als 15 Stapelkäufen pro Klick steht **Teilkauf** am Knopf. Der Tooltip nennt offene Sorten. Geänderte Angebote, fehlendes Gold und laufende Käufe verhindern den Kauf des alten Warenkorbs. Bei fehlendem Taschenplatz oder einer unvollständigen Lieferung prüfe die verbliebene Menge vor dem nächsten Klick. Es gibt keine automatischen Nachkäufe.
+Fehlt die Leiste, klicke beim Händler auf **Einkauf → Phiolen prüfen**. TheAlchemist liest die Angebote erneut und öffnet die Leiste bei Bedarf. Die Statuszeile zeigt dir auch, wenn alle Phiolen vorhanden sind oder kein Auftrag mehr offen ist. Die Prüfung selbst kauft nichts. Bereits vorhandenes Öl reduziert den Bedarf an Phiolen für die Ölherstellung.
+
+**Ein normaler Taschenplatz bleibt frei.** TheAlchemist nutzt zuerst Platz in angebrochenen Stapeln und verteilt die übrigen freien Plätze auf alle benötigten Sorten. Bei nur einem freien Platz kannst du noch ganze Packungen kaufen, die in vorhandene Stapel passen. Ist die Tasche voll oder die Kapazität unbekannt, bleibt der Kauf gesperrt.
+
+Bei Platzmangel, fehlenden Sorten, begrenztem Angebot oder mehr als 15 Stapelkäufen pro Klick steht **Teilkauf** am Knopf. Der Tooltip zeigt freie Plätze und offene Sorten. Ändert sich die kaufbare Menge oder der Preis vor dem Klick, prüfe die aktualisierte Vorschau. Für den Rest ist ein weiterer Klick nötig.
 
 Für die Vorschau gelten [Maria Lumeres Grundpreise in Sturmwind](https://shokadezz.com/wow-forever/npcs/maria-lumere-1313) je fünf Stück. Leaded Vials kosten 2 Silber, Crystal Vials 25 Silber und Imbued Vials 3 Gold. TheAlchemist liest [Sturmwind-Ruf ab Wohlwollend mit 10 % Rabatt](https://raiddex.com/en/wow-forever/guides/reputation-quartermasters) und das Legacy-Talent [Feilschen mit 5 oder 10 %](https://www.wowhead.com/forever/guide/legacy-system-overview-rewards). Die Schätzung wendet den zweiten Rabatt auf den reduzierten Betrag an. Das ergibt bei vollem Ausbau [19 % Gesamtrabatt laut einem Spielertest](https://www.wowhead.com/forever/spell=1225459/bartering).
 
